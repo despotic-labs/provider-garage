@@ -23,12 +23,15 @@ import (
 	"github.com/crossplane/crossplane-runtime/v2/pkg/errors"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/event"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/feature"
+	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/ratelimiter"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/reconciler/managed"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/resource"
 	"github.com/crossplane/crossplane-runtime/v2/pkg/statemetrics"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	xpv2 "github.com/crossplane/crossplane/apis/v2/core/v2"
 
 	v1alpha1 "github.com/despotic-labs/provider-garage/apis/s3/v1alpha1"
 	apisv1alpha1 "github.com/despotic-labs/provider-garage/apis/v1alpha1"
@@ -38,6 +41,11 @@ import (
 const (
 	errTrackPCUsage = "cannot track ProviderConfig usage"
 	errNewClient    = "cannot create Garage client"
+
+	errGetBucket = "cannot get bucket"
+	errNoIDs     = "bucketId and accessKeyId must both be set or resolved from a reference"
+	errAllow     = "cannot grant permissions"
+	errDeny      = "cannot revoke permissions"
 )
 
 // SetupGated adds a controller that reconciles BucketPermission managed resources with safe-start support.
@@ -62,6 +70,7 @@ func Setup(mgr ctrl.Manager, o controller.Options) error {
 		// The default initializer uses the resource's name as its external name.
 		// A permission is identified by its bucket and key IDs instead.
 		managed.WithInitializers(),
+		managed.WithDeterministicExternalName(true),
 		managed.WithLogger(o.Logger.WithValues("controller", name)),
 		managed.WithPollInterval(o.PollInterval),
 		managed.WithRecorder(event.NewAPIRecorder(mgr.GetEventRecorderFor(name))), //nolint:staticcheck // TODO(jbw976) Crossplane needs to update to the new events API, see https://github.com/crossplane/crossplane/issues/7152
@@ -118,29 +127,117 @@ func (c *connector) Connect(ctx context.Context, cr *v1alpha1.BucketPermission) 
 }
 
 // external manages a BucketPermission through the Garage admin API.
-//
-// TODO: every method is a stub. They fail on purpose, so a BucketPermission never
-// reports Ready without existing in Garage.
 type external struct {
 	garage *garage.Client
 }
 
-func (e *external) Observe(_ context.Context, _ *v1alpha1.BucketPermission) (managed.ExternalObservation, error) {
-	return managed.ExternalObservation{}, garage.ErrNotImplemented
+func (e *external) Observe(ctx context.Context, cr *v1alpha1.BucketPermission) (managed.ExternalObservation, error) {
+	bucketID, keyID, ok := ids(cr)
+	if !ok {
+		// References that never resolved can't have granted anything.
+		if meta.WasDeleted(cr) {
+			return managed.ExternalObservation{}, nil
+		}
+		return managed.ExternalObservation{}, errors.New(errNoIDs)
+	}
+
+	b, err := e.garage.GetBucket(ctx, bucketID)
+	if garage.IsNotFound(err) {
+		return managed.ExternalObservation{}, nil
+	}
+	if err != nil {
+		return managed.ExternalObservation{}, errors.Wrap(err, errGetBucket)
+	}
+
+	got := permissionsOf(b, keyID)
+	cr.Status.AtProvider = v1alpha1.BucketPermissionObservation{Read: got.Read, Write: got.Write, Owner: got.Owner}
+	if !got.Any() {
+		return managed.ExternalObservation{}, nil
+	}
+
+	// The name is missing if the grant existed before this resource did.
+	name := externalName(bucketID, keyID)
+	named := meta.GetExternalName(cr) == name
+	meta.SetExternalName(cr, name)
+	cr.Status.SetConditions(xpv2.Available())
+
+	return managed.ExternalObservation{
+		ResourceExists:          true,
+		ResourceUpToDate:        got == desired(cr),
+		ResourceLateInitialized: !named,
+	}, nil
 }
 
-func (e *external) Create(_ context.Context, _ *v1alpha1.BucketPermission) (managed.ExternalCreation, error) {
-	return managed.ExternalCreation{}, garage.ErrNotImplemented
+func (e *external) Create(ctx context.Context, cr *v1alpha1.BucketPermission) (managed.ExternalCreation, error) {
+	cr.Status.SetConditions(xpv2.Creating())
+
+	bucketID, keyID, ok := ids(cr)
+	if !ok {
+		return managed.ExternalCreation{}, errors.New(errNoIDs)
+	}
+	if err := e.garage.AllowBucketKey(ctx, bucketID, keyID, desired(cr)); err != nil {
+		return managed.ExternalCreation{}, errors.Wrap(err, errAllow)
+	}
+
+	meta.SetExternalName(cr, externalName(bucketID, keyID))
+	return managed.ExternalCreation{}, nil
 }
 
-func (e *external) Update(_ context.Context, _ *v1alpha1.BucketPermission) (managed.ExternalUpdate, error) {
-	return managed.ExternalUpdate{}, garage.ErrNotImplemented
+func (e *external) Update(ctx context.Context, cr *v1alpha1.BucketPermission) (managed.ExternalUpdate, error) {
+	bucketID, keyID, ok := ids(cr)
+	if !ok {
+		return managed.ExternalUpdate{}, errors.New(errNoIDs)
+	}
+
+	want := desired(cr)
+	extra := garage.Permissions{Read: !want.Read, Write: !want.Write, Owner: !want.Owner}
+	if err := e.garage.DenyBucketKey(ctx, bucketID, keyID, extra); err != nil {
+		return managed.ExternalUpdate{}, errors.Wrap(err, errDeny)
+	}
+	return managed.ExternalUpdate{}, errors.Wrap(e.garage.AllowBucketKey(ctx, bucketID, keyID, want), errAllow)
 }
 
-func (e *external) Delete(_ context.Context, _ *v1alpha1.BucketPermission) (managed.ExternalDelete, error) {
-	return managed.ExternalDelete{}, garage.ErrNotImplemented
+func (e *external) Delete(ctx context.Context, cr *v1alpha1.BucketPermission) (managed.ExternalDelete, error) {
+	cr.Status.SetConditions(xpv2.Deleting())
+
+	bucketID, keyID, ok := ids(cr)
+	if !ok {
+		return managed.ExternalDelete{}, nil
+	}
+
+	err := e.garage.DenyBucketKey(ctx, bucketID, keyID, garage.Permissions{Read: true, Write: true, Owner: true})
+	if garage.IsNotFound(err) {
+		return managed.ExternalDelete{}, nil
+	}
+	return managed.ExternalDelete{}, errors.Wrap(err, errDeny)
 }
 
 func (e *external) Disconnect(_ context.Context) error {
 	return nil
+}
+
+func ids(cr *v1alpha1.BucketPermission) (bucketID, keyID string, ok bool) {
+	p := &cr.Spec.ForProvider
+	if p.BucketID == nil || p.AccessKeyID == nil || *p.BucketID == "" || *p.AccessKeyID == "" {
+		return "", "", false
+	}
+	return *p.BucketID, *p.AccessKeyID, true
+}
+
+func externalName(bucketID, keyID string) string {
+	return bucketID + "/" + keyID
+}
+
+func desired(cr *v1alpha1.BucketPermission) garage.Permissions {
+	p := &cr.Spec.ForProvider
+	return garage.Permissions{Read: p.Read, Write: p.Write, Owner: p.Owner}
+}
+
+func permissionsOf(b *garage.Bucket, keyID string) garage.Permissions {
+	for _, k := range b.Keys {
+		if k.AccessKeyID == keyID {
+			return k.Permissions
+		}
+	}
+	return garage.Permissions{}
 }

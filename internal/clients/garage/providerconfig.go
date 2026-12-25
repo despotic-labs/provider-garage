@@ -14,7 +14,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package garage talks to the Garage admin API.
 package garage
 
 import (
@@ -37,19 +36,6 @@ const (
 	errEmptyToken = "the admin token is empty"
 	errPCKindFmt  = "unsupported provider config kind: %s"
 )
-
-// ErrNotImplemented is returned by controllers that do not call Garage yet, so
-// that a resource can never look ready when nothing was created.
-var ErrNotImplemented = errors.New("not implemented yet")
-
-// A Client for the Garage admin API v2.
-//
-// TODO: implement the bucket, key and permission calls. Decode responses
-// leniently: newer Garage versions add fields.
-type Client struct {
-	Endpoint string
-	Token    string
-}
 
 // NewFromProviderConfig returns a Client for the ProviderConfig or
 // ClusterProviderConfig that the managed resource references.
@@ -88,5 +74,5 @@ func NewFromProviderConfig(ctx context.Context, kube client.Client, mg resource.
 		return nil, errors.New(errEmptyToken)
 	}
 
-	return &Client{Endpoint: strings.TrimRight(spec.Endpoint, "/"), Token: token}, nil
+	return New(spec.Endpoint, token), nil
 }

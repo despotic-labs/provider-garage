@@ -63,10 +63,13 @@ spec:
                   globalAlias:
                     description: |-
                       GlobalAlias is the name S3 clients use for the bucket. It is unique
-                      across the whole Garage cluster, not per namespace.
+                      across the whole Garage cluster, not per namespace, and can't be changed.
                     maxLength: 63
                     minLength: 3
                     type: string
+                    x-kubernetes-validations:
+                    - message: globalAlias is immutable
+                      rule: self == oldSelf
                   lifecycleRules:
                     description: LifecycleRules expire objects and abort stale uploads.
                     items:
