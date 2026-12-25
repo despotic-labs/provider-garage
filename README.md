@@ -5,7 +5,7 @@ A native Go [Crossplane](https://crossplane.io) v2 provider for
 the Garage admin API v2 directly, without Terraform or upjet.
 
 > **Status: early.** The controllers work and are tested against Garage 2.6.0,
-> but no package is published yet and the API may still change.
+> but the API may still change.
 
 ## Resources
 
@@ -44,6 +44,22 @@ Cluster layout and daemon configuration are out of scope.
 
 See [`examples/`](examples) for manifests.
 
+## Installing
+
+Needs Crossplane v2 and Garage v2.
+
+```yaml
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-garage
+spec:
+  package: ghcr.io/despotic-labs/provider-garage:v0.1.0
+```
+
+Then create a `ClusterProviderConfig` with the admin API endpoint and token, as
+in [`examples/provider/config.yaml`](examples/provider/config.yaml).
+
 ## Developing
 
 ```shell
@@ -57,3 +73,12 @@ make test-garage  # test against a real Garage, needs Docker
 
 Based on [crossplane/provider-template](https://github.com/crossplane/provider-template).
 Licensed under [Apache 2.0](LICENSE).
+
+### Releasing
+
+Push a version tag on `main`. The release workflow builds the amd64 and arm64
+package and pushes it to `ghcr.io/despotic-labs/provider-garage`.
+
+```shell
+git tag v0.1.0 && git push origin v0.1.0
+```
