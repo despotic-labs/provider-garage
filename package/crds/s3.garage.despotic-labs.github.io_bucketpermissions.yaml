@@ -58,8 +58,9 @@ spec:
             description: A BucketPermissionSpec defines the desired state of a BucketPermission.
             properties:
               forProvider:
-                description: BucketPermissionParameters are the configurable fields
-                  of a BucketPermission.
+                description: |-
+                  BucketPermissionParameters are the configurable fields of a BucketPermission.
+                  The IDs can't change once set, or the old grant would be left behind.
                 properties:
                   accessKeyId:
                     description: AccessKeyID is the access key ID that receives the
@@ -244,6 +245,16 @@ spec:
                     description: Write allows writing and deleting objects.
                     type: boolean
                 type: object
+                x-kubernetes-validations:
+                - message: grant at least one of read, write or owner
+                  rule: (has(self.read) && self.read) || (has(self.write) && self.write)
+                    || (has(self.owner) && self.owner)
+                - message: bucketId is immutable once set
+                  rule: '!has(oldSelf.bucketId) || (has(self.bucketId) && self.bucketId
+                    == oldSelf.bucketId)'
+                - message: accessKeyId is immutable once set
+                  rule: '!has(oldSelf.accessKeyId) || (has(self.accessKeyId) && self.accessKeyId
+                    == oldSelf.accessKeyId)'
               managementPolicies:
                 default:
                 - '*'

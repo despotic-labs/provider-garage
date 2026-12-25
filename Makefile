@@ -73,6 +73,14 @@ test-integration: $(KIND) $(KUBECTL) $(CROSSPLANE_CLI) $(HELM3)
 	@KIND_NODE_IMAGE_TAG=${KIND_NODE_IMAGE_TAG} $(ROOT_DIR)/cluster/local/integration_tests.sh || $(FAIL)
 	@$(OK) integration tests passed
 
+# Run the controllers against a real Garage in a temporary container.
+test-garage:
+	@$(INFO) testing against Garage
+	@./hack/test-garage.sh || $(FAIL)
+	@$(OK) testing against Garage
+
+.PHONY: test-garage
+
 # Update the submodules, such as the common build scripts.
 submodules:
 	@git submodule sync

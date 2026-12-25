@@ -26,6 +26,10 @@ import (
 )
 
 // BucketPermissionParameters are the configurable fields of a BucketPermission.
+// The IDs can't change once set, or the old grant would be left behind.
+// +kubebuilder:validation:XValidation:rule="(has(self.read) && self.read) || (has(self.write) && self.write) || (has(self.owner) && self.owner)",message="grant at least one of read, write or owner"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.bucketId) || (has(self.bucketId) && self.bucketId == oldSelf.bucketId)",message="bucketId is immutable once set"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.accessKeyId) || (has(self.accessKeyId) && self.accessKeyId == oldSelf.accessKeyId)",message="accessKeyId is immutable once set"
 type BucketPermissionParameters struct {
 	// BucketID is the ID of the bucket to grant access to.
 	// +crossplane:generate:reference:type=Bucket

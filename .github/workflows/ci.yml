@@ -167,3 +167,20 @@ jobs:
         with:
           flags: unittests
           file: _output/tests/linux_amd64/coverage.txt
+
+  garage-tests:
+    runs-on: ubuntu-22.04
+    needs: detect-noop
+    if: needs.detect-noop.outputs.noop != 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Test Against Garage
+        run: ./hack/test-garage.sh -v

@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -83,12 +84,12 @@ func TestNewFromProviderConfig(t *testing.T) {
 		"Namespaced": {
 			reason: "A ProviderConfig should be read from the resource's own namespace.",
 			ref:    &xpv2.ProviderConfigReference{Kind: "ProviderConfig", Name: "local"},
-			want:   &Client{Endpoint: "http://local:3903", Token: "s3cr3t"},
+			want:   New("http://local:3903", "s3cr3t"),
 		},
 		"Cluster": {
 			reason: "A ClusterProviderConfig should be usable from any namespace.",
 			ref:    &xpv2.ProviderConfigReference{Kind: "ClusterProviderConfig", Name: "default"},
-			want:   &Client{Endpoint: "http://shared:3903", Token: "s3cr3t"},
+			want:   New("http://shared:3903", "s3cr3t"),
 		},
 		"EmptyToken": {
 			reason:  "A blank token should be rejected rather than sent to Garage.",
@@ -120,7 +121,7 @@ func TestNewFromProviderConfig(t *testing.T) {
 			if (err != nil) != tc.wantErr {
 				t.Errorf("\n%s\nNewFromProviderConfig(...): wantErr %t, got: %v", tc.reason, tc.wantErr, err)
 			}
-			if diff := cmp.Diff(tc.want, got); diff != "" {
+			if diff := cmp.Diff(tc.want, got, cmp.AllowUnexported(Client{}), cmpopts.IgnoreFields(Client{}, "http")); diff != "" {
 				t.Errorf("\n%s\nNewFromProviderConfig(...): -want, +got:\n%s", tc.reason, diff)
 			}
 		})

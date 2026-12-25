@@ -78,9 +78,10 @@ type BucketLifecycleRule struct {
 // BucketParameters are the configurable fields of a Bucket.
 type BucketParameters struct {
 	// GlobalAlias is the name S3 clients use for the bucket. It is unique
-	// across the whole Garage cluster, not per namespace.
+	// across the whole Garage cluster, not per namespace, and can't be changed.
 	// +kubebuilder:validation:MinLength=3
 	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="globalAlias is immutable"
 	GlobalAlias string `json:"globalAlias"`
 
 	// Quotas limit the bucket's size and object count.
