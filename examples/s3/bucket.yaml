@@ -1,0 +1,41 @@
+# A bucket, a key, and read/write access for that key. All three use the
+# ClusterProviderConfig named "default".
+apiVersion: s3.garage.despotic-labs.github.io/v1alpha1
+kind: Bucket
+metadata:
+  name: example
+  namespace: default
+spec:
+  forProvider:
+    globalAlias: example
+    quotas:
+      maxSize: 1073741824 # 1 GiB
+    lifecycleRules:
+      - id: expire-stale
+        expirationDays: 14
+        abortIncompleteMultipartUploadDays: 1
+---
+apiVersion: s3.garage.despotic-labs.github.io/v1alpha1
+kind: Key
+metadata:
+  name: example
+  namespace: default
+spec:
+  forProvider:
+    name: example
+  writeConnectionSecretToRef:
+    name: example-s3
+---
+apiVersion: s3.garage.despotic-labs.github.io/v1alpha1
+kind: BucketPermission
+metadata:
+  name: example
+  namespace: default
+spec:
+  forProvider:
+    bucketIdRef:
+      name: example
+    accessKeyIdRef:
+      name: example
+    read: true
+    write: true

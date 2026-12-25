@@ -1,13 +1,14 @@
 apiVersion: meta.pkg.crossplane.io/v1alpha1
 kind: Provider
 metadata:
-  name: provider-template
+  name: provider-garage
   annotations:
-    meta.crossplane.io/maintainer: Crossplane Maintainers <info@crossplane.io>
-    meta.crossplane.io/source: github.com/crossplane/provider-template
+    meta.crossplane.io/maintainer: Despotic Labs (github.com/despotic-labs)
+    meta.crossplane.io/source: github.com/despotic-labs/provider-garage
     meta.crossplane.io/license: Apache-2.0
     meta.crossplane.io/description: |
-      A template that can be used to create Crossplane providers.
+      Manages Garage (garagehq.deuxfleurs.fr) buckets, access keys and bucket
+      permissions through the Garage admin API.
 spec:
   capabilities:
     - safe-start

@@ -22,73 +22,70 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	resource "github.com/crossplane/crossplane-runtime/v2/pkg/resource"
 	xpv2 "github.com/crossplane/crossplane/apis/v2/core/v2"
 )
 
-// interface checks to ensure our types conform to the crossplane-runtime interfaces
-var (
-	_ resource.ModernManaged = &MyType{}
-	_ resource.ManagedList   = &MyTypeList{}
-)
-
-// MyTypeParameters are the configurable fields of a MyType.
-type MyTypeParameters struct {
-	ConfigurableField string `json:"configurableField"`
+// KeyParameters are the configurable fields of a Key.
+type KeyParameters struct {
+	// Name is the key's display name in Garage. Garage does not require it to
+	// be unique.
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
 }
 
-// MyTypeObservation are the observable fields of a MyType.
-type MyTypeObservation struct {
-	ConfigurableField string `json:"configurableField"`
-	ObservableField   string `json:"observableField,omitempty"`
+// KeyObservation are the observable fields of a Key.
+type KeyObservation struct {
+	// AccessKeyID is the S3 access key ID. The secret key is only ever written
+	// to the connection secret.
+	AccessKeyID string `json:"accessKeyId,omitempty"`
 }
 
-// A MyTypeSpec defines the desired state of a MyType.
-type MyTypeSpec struct {
+// A KeySpec defines the desired state of a Key.
+type KeySpec struct {
 	xpv2.ManagedResourceSpec `json:",inline"`
-	ForProvider              MyTypeParameters `json:"forProvider"`
+	ForProvider              KeyParameters `json:"forProvider"`
 }
 
-// A MyTypeStatus represents the observed state of a MyType.
-type MyTypeStatus struct {
+// A KeyStatus represents the observed state of a Key.
+type KeyStatus struct {
 	xpv2.ManagedResourceStatus `json:",inline"`
-	AtProvider                 MyTypeObservation `json:"atProvider,omitempty"`
+	AtProvider                 KeyObservation `json:"atProvider,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 
-// A MyType is an example API type.
+// A Key is a Garage S3 access key. Its external name is the access key ID.
 // +kubebuilder:printcolumn:name="READY",type="string",JSONPath=".status.conditions[?(@.type=='Ready')].status"
 // +kubebuilder:printcolumn:name="SYNCED",type="string",JSONPath=".status.conditions[?(@.type=='Synced')].status"
 // +kubebuilder:printcolumn:name="EXTERNAL-NAME",type="string",JSONPath=".metadata.annotations.crossplane\\.io/external-name"
 // +kubebuilder:printcolumn:name="AGE",type="date",JSONPath=".metadata.creationTimestamp"
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:scope=Namespaced,categories={crossplane,managed,template}
-type MyType struct {
+// +kubebuilder:resource:scope=Namespaced,categories={crossplane,managed,garage}
+type Key struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
-	Spec   MyTypeSpec   `json:"spec"`
-	Status MyTypeStatus `json:"status,omitempty"`
+	Spec   KeySpec   `json:"spec"`
+	Status KeyStatus `json:"status,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 
-// MyTypeList contains a list of MyType
-type MyTypeList struct {
+// KeyList contains a list of Key
+type KeyList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitempty"`
-	Items           []MyType `json:"items"`
+	Items           []Key `json:"items"`
 }
 
-// MyType type metadata.
+// Key type metadata.
 var (
-	MyTypeKind             = reflect.TypeOf(MyType{}).Name()
-	MyTypeGroupKind        = schema.GroupKind{Group: Group, Kind: MyTypeKind}.String()
-	MyTypeKindAPIVersion   = MyTypeKind + "." + SchemeGroupVersion.String()
-	MyTypeGroupVersionKind = SchemeGroupVersion.WithKind(MyTypeKind)
+	KeyKind             = reflect.TypeOf(Key{}).Name()
+	KeyGroupKind        = schema.GroupKind{Group: Group, Kind: KeyKind}.String()
+	KeyKindAPIVersion   = KeyKind + "." + SchemeGroupVersion.String()
+	KeyGroupVersionKind = SchemeGroupVersion.WithKind(KeyKind)
 )
 
 func init() {
-	SchemeBuilder.Register(&MyType{}, &MyTypeList{})
+	SchemeBuilder.Register(&Key{}, &KeyList{})
 }

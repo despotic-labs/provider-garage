@@ -4,19 +4,19 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.0
-  name: providerconfigs.template.crossplane.io
+  name: clusterproviderconfigs.garage.despotic-labs.github.io
 spec:
-  group: template.crossplane.io
+  group: garage.despotic-labs.github.io
   names:
     categories:
     - crossplane
     - provider
-    - template
-    kind: ProviderConfig
-    listKind: ProviderConfigList
-    plural: providerconfigs
-    singular: providerconfig
-  scope: Namespaced
+    - garage
+    kind: ClusterProviderConfig
+    listKind: ClusterProviderConfigList
+    plural: clusterproviderconfigs
+    singular: clusterproviderconfig
+  scope: Cluster
   versions:
   - additionalPrinterColumns:
     - jsonPath: .metadata.creationTimestamp
@@ -29,8 +29,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: A ProviderConfig configures a Helm 'provider', i.e. a connection
-          to a particular
+        description: A ClusterProviderConfig configures a Garage provider.
         properties:
           apiVersion:
             description: |-
@@ -50,9 +49,10 @@ spec:
           metadata:
             type: object
           spec:
+            description: A ProviderConfigSpec defines how to reach a Garage cluster.
             properties:
               credentials:
-                description: Credentials required to authenticate to this provider.
+                description: Credentials hold the Garage admin token.
                 properties:
                   env:
                     description: |-
@@ -107,8 +107,15 @@ spec:
                 required:
                 - source
                 type: object
+              endpoint:
+                description: |-
+                  Endpoint is the base URL of Garage's admin API, for example
+                  http://garage.example.com:3903.
+                pattern: ^https?://
+                type: string
             required:
             - credentials
+            - endpoint
             type: object
           status:
             description: A ProviderConfigStatus defines the status of a Provider.

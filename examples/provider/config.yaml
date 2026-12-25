@@ -1,38 +1,21 @@
 apiVersion: v1
-kind: Namespace
-metadata:
-  name: default
----
-apiVersion: v1
 kind: Secret
 metadata:
-  namespace: default
-  name: example-provider-secret
+  name: garage-admin
+  namespace: crossplane-system
 type: Opaque
-data:
-  credentials: QkFTRTY0RU5DT0RFRF9QUk9WSURFUl9DUkVEUwo=
+stringData:
+  admin-token: replace-me
 ---
-apiVersion: template.crossplane.io/v1alpha1
-kind: ProviderConfig
-metadata:
-  name: example
-  namespace: default
-spec:
-  credentials:
-    source: Secret
-    secretRef:
-      namespace: default
-      name: example-provider-secret
-      key: credentials
----
-apiVersion: template.crossplane.io/v1alpha1
+apiVersion: garage.despotic-labs.github.io/v1alpha1
 kind: ClusterProviderConfig
 metadata:
-  name: example
+  name: default
 spec:
+  endpoint: http://garage.example.com:3903
   credentials:
     source: Secret
     secretRef:
-      namespace: default
-      name: example-provider-secret
-      key: credentials
+      name: garage-admin
+      namespace: crossplane-system
+      key: admin-token

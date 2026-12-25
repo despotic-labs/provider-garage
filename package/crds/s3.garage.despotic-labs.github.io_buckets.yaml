@@ -4,18 +4,18 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.0
-  name: mytypes.sample.template.crossplane.io
+  name: buckets.s3.garage.despotic-labs.github.io
 spec:
-  group: sample.template.crossplane.io
+  group: s3.garage.despotic-labs.github.io
   names:
     categories:
     - crossplane
     - managed
-    - template
-    kind: MyType
-    listKind: MyTypeList
-    plural: mytypes
-    singular: mytype
+    - garage
+    kind: Bucket
+    listKind: BucketList
+    plural: buckets
+    singular: bucket
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
@@ -34,7 +34,8 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: A MyType is an example API type.
+        description: A Bucket is a Garage bucket. Its external name is the ID Garage
+          generates.
         properties:
           apiVersion:
             description: |-
@@ -54,15 +55,90 @@ spec:
           metadata:
             type: object
           spec:
-            description: A MyTypeSpec defines the desired state of a MyType.
+            description: A BucketSpec defines the desired state of a Bucket.
             properties:
               forProvider:
-                description: MyTypeParameters are the configurable fields of a MyType.
+                description: BucketParameters are the configurable fields of a Bucket.
                 properties:
-                  configurableField:
+                  globalAlias:
+                    description: |-
+                      GlobalAlias is the name S3 clients use for the bucket. It is unique
+                      across the whole Garage cluster, not per namespace.
+                    maxLength: 63
+                    minLength: 3
                     type: string
+                  lifecycleRules:
+                    description: LifecycleRules expire objects and abort stale uploads.
+                    items:
+                      description: A BucketLifecycleRule expires objects or aborts
+                        stale uploads.
+                      properties:
+                        abortIncompleteMultipartUploadDays:
+                          description: |-
+                            AbortIncompleteMultipartUploadDays aborts multipart uploads still
+                            unfinished this many days after they started.
+                          format: int64
+                          minimum: 1
+                          type: integer
+                        expirationDays:
+                          description: ExpirationDays deletes objects this many days
+                            after they were written.
+                          format: int64
+                          minimum: 1
+                          type: integer
+                        id:
+                          description: ID identifies the rule within the bucket.
+                          minLength: 1
+                          type: string
+                        prefix:
+                          description: |-
+                            Prefix limits the rule to objects whose key starts with it. The rule
+                            applies to the whole bucket when unset.
+                          type: string
+                      required:
+                      - id
+                      type: object
+                      x-kubernetes-validations:
+                      - message: set expirationDays, abortIncompleteMultipartUploadDays
+                          or both
+                        rule: has(self.expirationDays) || has(self.abortIncompleteMultipartUploadDays)
+                    type: array
+                    x-kubernetes-list-map-keys:
+                    - id
+                    x-kubernetes-list-type: map
+                  quotas:
+                    description: Quotas limit the bucket's size and object count.
+                    properties:
+                      maxObjects:
+                        description: MaxObjects is the maximum number of objects in
+                          the bucket.
+                        format: int64
+                        minimum: 1
+                        type: integer
+                      maxSize:
+                        description: MaxSize is the maximum total size of the bucket's
+                          objects, in bytes.
+                        format: int64
+                        minimum: 1
+                        type: integer
+                    type: object
+                  website:
+                    description: |-
+                      Website enables anonymous read access through the website endpoint.
+                      Website access is disabled when unset.
+                    properties:
+                      errorDocument:
+                        description: ErrorDocument is the object served when the requested
+                          one is missing.
+                        type: string
+                      indexDocument:
+                        default: index.html
+                        description: IndexDocument is the object served for a request
+                          to a directory.
+                        type: string
+                    type: object
                 required:
-                - configurableField
+                - globalAlias
                 type: object
               managementPolicies:
                 default:
@@ -123,17 +199,19 @@ spec:
             - forProvider
             type: object
           status:
-            description: A MyTypeStatus represents the observed state of a MyType.
+            description: A BucketStatus represents the observed state of a Bucket.
             properties:
               atProvider:
-                description: MyTypeObservation are the observable fields of a MyType.
+                description: BucketObservation are the observable fields of a Bucket.
                 properties:
-                  configurableField:
+                  globalAliases:
+                    description: GlobalAliases are all of the bucket's global aliases.
+                    items:
+                      type: string
+                    type: array
+                  id:
+                    description: ID is the identifier Garage generated for the bucket.
                     type: string
-                  observableField:
-                    type: string
-                required:
-                - configurableField
                 type: object
               conditions:
                 description: Conditions of the resource.
